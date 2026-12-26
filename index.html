@@ -318,6 +318,27 @@ html[data-theme="dark"] .theme-toggle:hover{background:#2d486c;border-color:#6b8
 @media(max-width:600px){.theme-toggle{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:11px}.theme-toggle span{display:none}.theme-toggle svg{width:18px;height:18px}}
 @media(prefers-reduced-motion:reduce){.theme-toggle,.theme-toggle:hover{transition:none;transform:none}}
 </style>
+
+<style id="navigation-history-and-scroll-fix">
+.nav-back{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid #d9e2eb;border-radius:12px;background:#f1f5f9;color:#425d7e;font:800 12px 'Cairo',sans-serif;white-space:nowrap;cursor:pointer;transition:background .16s,border-color .16s,transform .16s;}
+.nav-back:hover:not(:disabled){background:#e5edf6;border-color:#aebfd4;transform:translateY(-1px)}
+.nav-back:disabled{opacity:.38;cursor:not-allowed;filter:saturate(.45)}
+.nav-back-arrow{font:800 18px 'DM Sans',sans-serif;line-height:1}
+.crumb{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.crumb-link{border:0;background:transparent;padding:3px 0;color:#718198;font:600 12px 'Cairo',sans-serif;white-space:nowrap;cursor:pointer}
+.crumb-link:hover{color:var(--blue);text-decoration:underline}
+.crumb-current{font-size:12px;color:var(--ink);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.crumb-sep{color:#aab4c0;font:700 14px 'DM Sans',sans-serif;flex:0 0 auto}
+html[data-theme="dark"] .nav-back{background:#243956;border-color:#415a7b;color:#e2edfc}
+html[data-theme="dark"] .nav-back:hover:not(:disabled){background:#30496d;border-color:#6b8cb8}
+html[data-theme="dark"] .crumb-link{color:#a9bfdc}
+html[data-theme="dark"] .crumb-current{color:#edf3fc}
+html[data-theme="dark"] .crumb-sep{color:#7387a3}
+@media(max-width:850px){.crumb{display:none}.nav-back{min-height:36px;padding:0 10px}}
+@media(max-width:600px){.nav-back{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:11px}.nav-back-label{display:none}.nav-back-arrow{font-size:19px}.brandline{gap:7px}.brandname{font-size:14px}.brandname span{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.nav-back{transition:none;transform:none}}
+</style>
+
 </head>
 <body>
 <div class="app">
@@ -340,7 +361,10 @@ html[data-theme="dark"] .theme-toggle:hover{background:#2d486c;border-color:#6b8
         <button class="mobile-menu" id="mobileMenu" aria-label="القائمة">☰</button>
         <div class="brand-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 20 5v6c0 5-3.3 8.6-8 11-4.7-2.4-8-6-8-11V5z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></div>
         <div class="brandname">SOC Analyst Hub <span>MITRE ATT&amp;CK • ENTERPRISE</span></div>
-        <div class="crumb" id="crumb">الرئيسية　›　نظرة عامة</div>
+        <button class="nav-back" id="navBack" type="button" onclick="goBack()" disabled aria-label="الرجوع إلى الجزء السابق" title="الرجوع إلى الجزء السابق">
+          <span class="nav-back-arrow" aria-hidden="true">↩</span><span class="nav-back-label">رجوع</span>
+        </button>
+        <div class="crumb" id="crumb" aria-label="مسار التنقل">الرئيسية</div>
       </div>
       <div class="top-actions">
         <button class="theme-toggle" id="themeToggle" type="button" aria-label="تفعيل الوضع الليلي" aria-pressed="false" title="تفعيل الوضع الليلي">
@@ -376,8 +400,62 @@ const findT=id=>TACTICS.find(t=>t.id===id);
 const findTech=(id,tacticId)=>tacticId?allTech.find(t=>t.id===id&&t.tacticId===tacticId):allTech.find(t=>t.id===id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('mitreHub:'+k))??d}catch{return d}},set(k,v){localStorage.setItem('mitreHub:'+k,JSON.stringify(v))}};
 let completed=store.get('completed',[]),saved=store.get('saved',[]),currentRoute='home';
+// Keep an in-app route trail so the back control returns one level at a time.
+let routeTrail=[location.hash||'#home'];
+let routeTrailIndex=0;
 function toast(msg){let el=$('#toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2300)}
-function route(hash){location.hash=hash;}
+function scrollPageTop(){
+  const html=document.documentElement;
+  const previous=html.style.scrollBehavior;
+  html.style.scrollBehavior='auto';
+  window.scrollTo(0,0);
+  html.scrollTop=0;
+  document.body.scrollTop=0;
+  requestAnimationFrame(()=>{html.style.scrollBehavior=previous;});
+}
+function fallbackParentRoute(){
+  const parts=(location.hash||'#home').replace(/^#/,'').split('/');
+  const name=parts[0]||'home';
+  if(name==='technique'){
+    const techniqueId=parts[1], parentId=parts[2];
+    const found=parentId?findT(parentId):findTech(techniqueId);
+    const tacticId=parentId||(found&&found.tacticId);
+    return tacticId?`#tactic/${tacticId}`:'#tactics';
+  }
+  if(name==='tactic')return '#tactics';
+  if(name==='home')return null;
+  return '#home';
+}
+function updateBackButton(){
+  const btn=$('#navBack'); if(!btn)return;
+  const canBack=routeTrailIndex>0||!!fallbackParentRoute();
+  btn.disabled=!canBack;
+  btn.classList.toggle('is-disabled',!canBack);
+}
+function route(hash){
+  const target=hash.startsWith('#')?hash:'#'+hash;
+  const current=location.hash||'#home';
+  if(target===current){scrollPageTop();return;}
+  routeTrail=routeTrail.slice(0,routeTrailIndex+1);
+  routeTrail.push(target);
+  routeTrailIndex=routeTrail.length-1;
+  updateBackButton();
+  location.hash=target;
+}
+function goBack(){
+  if(routeTrailIndex>0){
+    // Use the browser's actual history entry: this keeps Alt+Left and the in-app button in sync.
+    window.history.back();
+    return;
+  }
+  // If a user opened a deep link directly, step to its logical parent without leaving the site.
+  const parent=fallbackParentRoute();
+  if(parent){
+    routeTrail[routeTrailIndex]=parent;
+    window.history.replaceState(null,'',parent);
+    render({scrollToTop:true});
+  }
+}
 function header(eyebrow,title,sub,action=''){return `<div class="pagehead"><div><div class="eyebrow">${eyebrow}</div><h1 class="page-title">${title}</h1><p class="page-sub">${sub||''}</p></div>${action}</div>`}
 function stat(label,value,note,color,ico){return `<div class="stat ${color}"><div><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div><div class="stat-icon">${ico}</div></div>`}
 function pill(priority){return `<span class="pill ${priority==='important'?'important':''}">${priority==='core'?'أساسي للتحقيق':'مهم للمحلل'}</span>`}
@@ -631,11 +709,49 @@ function markTactic(id){let t=findT(id);if(!t)return;let ids=t.techniques.map(x=
 function toggleComplete(id){completed=completed.includes(id)?completed.filter(x=>x!==id):[...completed,id];store.set('completed',completed);render();toast(completed.includes(id)?'تم حفظ التقدم':'تم إلغاء حالة الاكتمال')}
 function toggleSave(id){saved=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];store.set('saved',saved);render();toast(saved.includes(id)?'أضيفت إلى المحفوظات':'أزيلت من المحفوظات')}
 function toggleAnswer(id){$('#answer-'+id)?.classList.toggle('show')}
-function render(){let [routeName,param,parentTacticId]=location.hash.replace(/^#/,'').split('/');if(!routeName)routeName='home';currentRoute=routeName;const view=$('#view');if(routeName==='home')view.innerHTML=home();else if(routeName==='tactics')view.innerHTML=tacticsPage();else if(routeName==='stages')view.innerHTML=stagesPage();else if(routeName==='tactic')view.innerHTML=tacticPage(param);else if(routeName==='technique')view.innerHTML=techniquePage(param,parentTacticId);else if(routeName==='events')view.innerHTML=eventsPage();else if(routeName==='interviews')view.innerHTML=interviewsPage();else if(routeName==='lab')view.innerHTML=labPage();else view.innerHTML=home();
- document.querySelectorAll('[data-route]').forEach(b=>b.classList.toggle('active',b.dataset.route===routeName));const names={home:'الرئيسية　›　نظرة عامة',tactics:'التكتيكات',stages:'خريطة المراحل الخمس',tactic:'تفاصيل التكتيك',technique:'تفاصيل التقنية',events:'مكتبة Event IDs',lab:'مختبر التحقيق',interviews:'مركز المقابلات'};$('#crumb').textContent=names[routeName]||'SOC Analyst Hub';bindPage();}
+function crumbButton(label,target){return `<button type="button" class="crumb-link" onclick="route('${target}')">${esc(label)}</button>`}
+function renderBreadcrumb(routeName,param,parentTacticId){
+  const parts=[crumbButton('الرئيسية','#home')];
+  if(routeName==='home')return '<span class="crumb-current">الرئيسية</span>';
+  if(routeName==='tactics')parts.push('<span class="crumb-current">التكتيكات</span>');
+  else if(routeName==='stages')parts.push('<span class="crumb-current">خريطة المراحل الخمس</span>');
+  else if(routeName==='events')parts.push('<span class="crumb-current">مكتبة Event IDs</span>');
+  else if(routeName==='lab')parts.push('<span class="crumb-current">مختبر التحقيق</span>');
+  else if(routeName==='interviews')parts.push('<span class="crumb-current">مركز المقابلات</span>');
+  else if(routeName==='tactic'){
+    const t=findT(param);
+    parts.push(crumbButton('التكتيكات','#tactics'));
+    parts.push(`<span class="crumb-current"><bdi>${esc(t?t.name:param||'تفاصيل التكتيك')}</bdi></span>`);
+  } else if(routeName==='technique'){
+    const x=findTech(param,parentTacticId);
+    const tacticId=parentTacticId||(x&&x.tacticId);
+    const t=tacticId&&findT(tacticId);
+    parts.push(crumbButton('التكتيكات','#tactics'));
+    if(t)parts.push(crumbButton(t.name,`#tactic/${t.id}`));
+    parts.push(`<span class="crumb-current"><bdi>${esc(x?x.name:(param||'تفاصيل التقنية'))}</bdi></span>`);
+  }
+  return parts.join('<span class="crumb-sep" aria-hidden="true">›</span>');
+}
+function syncRouteTrail(){
+  const current=location.hash||'#home';
+  if(current===routeTrail[routeTrailIndex])return;
+  if(routeTrail[routeTrailIndex-1]===current)routeTrailIndex--;
+  else if(routeTrail[routeTrailIndex+1]===current)routeTrailIndex++;
+  else{routeTrail=routeTrail.slice(0,routeTrailIndex+1);routeTrail.push(current);routeTrailIndex=routeTrail.length-1;}
+}
+function render(options={}){
+ const scrollToTop=options.scrollToTop===true;
+ let [routeName,param,parentTacticId]=location.hash.replace(/^#/,'').split('/');if(!routeName)routeName='home';currentRoute=routeName;const view=$('#view');
+ if(routeName==='home')view.innerHTML=home();else if(routeName==='tactics')view.innerHTML=tacticsPage();else if(routeName==='stages')view.innerHTML=stagesPage();else if(routeName==='tactic')view.innerHTML=tacticPage(param);else if(routeName==='technique')view.innerHTML=techniquePage(param,parentTacticId);else if(routeName==='events')view.innerHTML=eventsPage();else if(routeName==='interviews')view.innerHTML=interviewsPage();else if(routeName==='lab')view.innerHTML=labPage();else view.innerHTML=home();
+ document.querySelectorAll('[data-route]').forEach(b=>b.classList.toggle('active',b.dataset.route===routeName));
+ $('#crumb').innerHTML=renderBreadcrumb(routeName,param,parentTacticId);
+ updateBackButton();
+ bindPage();
+ if(scrollToTop)scrollPageTop();
+}
 function bindPage(){document.querySelectorAll('[data-check-id]').forEach(c=>{c.addEventListener('change',()=>{let checks=store.get('checks',[]);if(c.checked){if(!checks.includes(c.dataset.checkId))checks.push(c.dataset.checkId)}else checks=checks.filter(x=>x!==c.dataset.checkId);store.set('checks',checks);c.closest('.check-item')?.classList.toggle('done',c.checked)})});document.querySelectorAll('.check-item input').forEach(c=>c.closest('.check-item')?.classList.toggle('done',c.checked));let es=$('#eventSearch');if(es){let filter=()=>{let q=es.value.toLowerCase(),src=$('#eventSource').value;let rows=DATA.eventLibrary.filter(e=>(src==='all'||e.source===src)&&[e.id,e.source,e.descriptionAr,e.investigationAr].join(' ').toLowerCase().includes(q));$('#eventRows').innerHTML=eventRows(rows)||'<tr><td colspan="5">لا توجد نتائج</td></tr>'};es.addEventListener('input',filter);$('#eventSource').addEventListener('change',filter)}}
 function search(){let q=$('#globalSearch').value.trim().toLowerCase(),box=$('#searchResults');if(!q){box.classList.remove('show');return}let matches=[];for(let t of TACTICS){if((t.name+' '+t.ar+' '+t.id).toLowerCase().includes(q))matches.push({label:t.name+' — '+t.ar,id:t.id,type:'tactic'});for(let x of t.techniques)if((x.name+' '+x.nameAr+' '+x.id+' '+t.name).toLowerCase().includes(q))matches.push({label:x.name+' — '+x.nameAr,id:x.id,type:'technique'})}for(let e of DATA.eventLibrary)if((e.id+' '+e.source+' '+e.descriptionAr).toLowerCase().includes(q))matches.push({label:`Event ID ${e.id} — ${e.descriptionAr}`,id:e.id,type:'event'});box.innerHTML=matches.slice(0,9).map(m=>`<button class="search-result" onclick="${m.type==='tactic'?`route('#tactic/${m.id}')`:m.type==='technique'?`route('#technique/${m.id}')`:`route('#events')`};$('#searchResults').classList.remove('show')"><b>${esc(m.label)}</b><small>${m.type==='tactic'?'TACTIC':m.type==='technique'?'TECHNIQUE':'EVENT ID'} · ${esc(m.id)}</small></button>`).join('')||'<div class="search-result">لا توجد نتائج</div>';box.classList.add('show')}
-window.addEventListener('hashchange',render);document.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>route('#'+b.dataset.route)));$('#globalSearch').addEventListener('input',search);$('#globalSearch').addEventListener('focus',search);document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))$('#searchResults').classList.remove('show')});$('#mobileMenu').addEventListener('click',()=>document.querySelector('.mobile-nav').classList.toggle('show'));render();
+window.addEventListener('hashchange',()=>{syncRouteTrail();render({scrollToTop:true})});document.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>route('#'+b.dataset.route)));$('#globalSearch').addEventListener('input',search);$('#globalSearch').addEventListener('focus',search);document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))$('#searchResults').classList.remove('show')});$('#mobileMenu').addEventListener('click',()=>document.querySelector('.mobile-nav').classList.toggle('show'));render({scrollToTop:true});
 </script>
 <script id="theme-toggle-controller">
 (function(){
