@@ -1,22 +1,31 @@
-# MITRE ATT&CK – SOC Tier 1 Learning Hub (V7)
+# MITRE ATT&CK — SOC Tier 1 Analyst Hub (V8 Quality Review)
 
-## What's new in V7
-- Added a dedicated **Tree View / المراجعة الشجرية** section.
-- Displays Tactics in ascending numeric `TA` ID order.
-- Organizes each tactic as `Tactic → Technique → Sub-technique → SOC Tier 1 Procedures`.
-- Shows current primary content and the app's additional-reference catalog in separate visual groups.
-- Adds search, primary/additional filters, expand-all and collapse-all controls.
-- Keeps relevant Event ID / Log references visible in technique branches or at tactic level, with context notes to avoid false one-to-one mappings.
-- Compatible with the existing light/dark theme, navigation trail and mobile layout.
+## تشغيل الموقع
+1. فك ضغط ملف ZIP كاملًا في مجلد جديد.
+2. افتح `index.html` باستخدام Chrome أو Edge.
+3. لا يحتاج الموقع إلى خادم محلي أو تثبيت حزم.
 
-## Open the site
-1. Extract the ZIP archive.
-2. Open `index.html` in a modern browser (Chrome or Edge recommended).
-3. Select **Tree View / الشجرة** from the side navigation (or mobile navigation).
+## ما تم تحسينه في V8
+- فصل رقم التكتيك عن الاسم الإنجليزي والترجمة العربية في Tree View.
+- ضبط اتجاه الإنجليزية LTR والعربية RTL في كل عنوان رئيسي للشجرة.
+- عرض كل Event ID في بطاقة مستقلة تشمل اسم الحدث بالإنجليزية وترجمته العربية.
+- فصل مصدر السجل عن Log Channel وعن Provider: مثل `Sysmon` ثم `Microsoft-Windows-Sysmon/Operational` ثم `Microsoft-Windows-Sysmon`.
+- تصحيح ربط المعرفات الرقمية الواردة من Sysmon؛ فأصبح `Sysmon 1` يعرض `Process Create` بدل الاسم العام `Event 1`.
+- إضافة تفاصيل قابلة للفتح لكل حدث: ماذا يسجل، ماذا يفحص Tier 1، حدود الدليل ومتطلبات التسجيل.
+- إصلاح الأوصاف العامة أو المتضاربة في Evidence الخاصة بالتقنيات واستبدالها بدلالات كل Event ID.
+- إضافة الأحداث المشار إليها في صفحات التقنيات إلى مكتبة الأحداث، ومنها Sysmon 8 و4103 و4657 و4722 و4771.
+- توسيع البحث في مكتبة الأحداث ليشمل اسم الحدث والقناة والمزود.
+- إضافة زر «أعلى» ثابت يظهر بعد النزول في الصفحة ويعمل في الوضع الفاتح والليلي والموبايل.
+- تحسين عرض عنوان صفحة Tactic والتباعد بين الإنجليزية والعربية.
+- استكمال دوال DOM selector وHTML escaping التي تعتمد عليها الصفحات والتفاعلات، لضمان أن يعمل التطبيق عند فتح ملف HTML مباشرة دون مكتبات خارجية.
 
-The site is a static HTML learning resource. Some browser-local preferences such as theme and completed items are saved in local storage.
+## نتائج مراجعة التشغيل
+- تم فحص واجهات Dashboard وTactics وTree View وStages وEvent Library وInterview Center وPractical Lab.
+- تم اختبار صفحات التكتيكات الخمسة عشر والتقنيات الأساسية الأربعين، والبحث في مكتبة الأحداث، والرجوع وBreadcrumbs، وزر «أعلى»، وتبديل الوضعين.
+- تم اختبار عروض 390px و768px دون تمرير أفقي أو أخطاء JavaScript.
 
-## Content scope
-The Tree View organizes the techniques already present in the learning hub: the curated primary set plus the additional-reference catalog currently included in the project. It is not a complete export of every ATT&CK Enterprise technique and sub-technique. Priority labels are educational selections from a SOC Tier 1 learning perspective, not official MITRE rankings.
-
-MITRE ATT&CK names and identifiers remain in English; Arabic explanations are shown alongside them. Event IDs are evidence references, not proof of malicious activity by themselves. Log availability depends on audit policy, SACL, Sysmon/EDR configuration and the products deployed in the environment.
+## ملاحظات فنية
+- لا يعني ظهور Event ID وجود هجوم؛ يلزم التحقق من السياق وربط الأدلة.
+- بعض الأحداث تتطلب Audit Policy أو SACL أو إعداد Sysmon/PowerShell المناسب.
+- مصادر DNS وProxy وWAF وEDR وCloud Audit قد تكون Telemetry دون Windows Event ID موحد.
+- النسخة السابقة ليست مطلوبة لتشغيل هذا الإصدار؛ استخدم `index.html` فقط.
